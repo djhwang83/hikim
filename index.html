@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>산행한눈에 — 안내산악회 통합 일정 조회</title>
+<style>
+  :root {
+    --bg: #14201c;
+    --bg-card: #1b2b25;
+    --bg-card-hover: #21342c;
+    --ridge: #2a4038;
+    --ink: #eef3ee;
+    --ink-dim: #9fb3a8;
+    --ink-faint: #6b8378;
+    --trail: #e0793c;
+    --trail-dim: #a85a2c;
+    --ok: #6fae7c;
+    --warn: #d9b65c;
+    --full: #c25b4f;
+    --display-font: 'Spectral', Georgia, serif;
+    --body-font: 'Inter', -apple-system, sans-serif;
+    --mono-font: 'JetBrains Mono', 'SF Mono', monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--body-font);
+    line-height: 1.5;
+    min-height: 100vh;
+    background-image:
+      repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(255,255,255,0.015) 39px, rgba(255,255,255,0.015) 40px);
+  }
+
+  .topo-line {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 220px;
+    pointer-events: none;
+    opacity: 0.5;
+    z-index: 0;
+  }
+
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 28px 80px;
+    position: relative;
+    z-index: 1;
+  }
+
+  header {
+    padding: 56px 0 36px;
+    border-bottom: 1px solid var(--ridge);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+
+  .brand-mark {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .brand-mark svg { width: 38px; height: 38px; flex-shrink: 0; }
+
+  .brand-text h1 {
+    font-family: var(--display-font);
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+
+  .brand-text p {
+    font-size: 13px;
+    color: var(--ink-faint);
+    margin-top: 2px;
+    font-family: var(--mono-font);
+    letter-spacing: 0.02em;
+  }
+
+  .header-note {
+    font-size: 13px;
+    color: var(--ink-dim);
+    max-width: 320px;
+    text-align: right;
+    line-height: 1.6;
+  }
+
+  .header-note strong { color: var(--trail); font-weight: 600; }
+
+  /* Filter bar */
+  .filters {
+    display: flex;
+    gap: 10px;
+    padding: 28px 0;
+    flex-wrap: wrap;
+    align-items: center;
+    border-bottom: 1px solid var(--ridge);
+    margin-bottom: 8px;
+  }
+
+  .filter-group {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .chip {
+    background: transparent;
+    border: 1px solid var(--ridge);
+    color: var(--ink-dim);
+    font-family: var(--body-font);
+    font-size: 13px;
+    padding: 7px 14px;
+    border-radius: 100px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .chip:hover { border-color: var(--trail-dim); color: var(--ink); }
+
+  .chip.active {
+    background: var(--trail);
+    border-color: var(--trail);
+    color: #1b1410;
+    font-weight: 600;
+  }
+
+  .filter-divider {
+    width: 1px;
+    height: 22px;
+    background: var(--ridge);
+    margin: 0 4px;
+  }
+
+  .result-count {
+    margin-left: auto;
+    font-family: var(--mono-font);
+    font-size: 12px;
+    color: var(--ink-faint);
+  }
+
+  /* Table */
+  .table-scroll { overflow-x: auto; margin: 0 -28px; padding: 0 28px; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 920px;
+  }
+
+  thead th {
+    text-align: left;
+    font-size: 11px;
+    font-family: var(--mono-font);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-faint);
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--ridge);
+    font-weight: 500;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid rgba(42, 64, 56, 0.5);
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  tbody tr:hover { background: var(--bg-card-hover); }
+
+  tbody td {
+    padding: 16px 14px;
+    font-size: 14px;
+    vertical-align: middle;
+  }
+
+  .td-date {
+    font-family: var(--mono-font);
+    color: var(--ink-dim);
+    white-space: nowrap;
+  }
+  .td-date .dow { color: var(--trail); margin-left: 4px; }
+
+  .td-mountain { font-weight: 600; color: var(--ink); }
+  .td-mountain .region { display: block; font-size: 12px; color: var(--ink-faint); font-weight: 400; margin-top: 2px; }
+
+  .vendor-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--ink-dim);
+  }
+  .vendor-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+  .td-price { font-family: var(--mono-font); color: var(--ink); white-space: nowrap; }
+
+  .seat-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono-font);
+    font-size: 13px;
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+  .seat-ok { color: var(--ok); background: rgba(111,174,124,0.12); }
+  .seat-warn { color: var(--warn); background: rgba(217,182,92,0.12); }
+  .seat-full { color: var(--full); background: rgba(194,91,79,0.12); }
+
+  .refund-note {
+    font-size: 12.5px;
+    color: var(--ink-faint);
+    max-width: 170px;
+  }
+
+  .td-action a {
+    display: inline-block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--trail);
+    text-decoration: none;
+    border: 1px solid var(--trail-dim);
+    padding: 6px 14px;
+    border-radius: 6px;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+  .td-action a:hover { background: var(--trail); color: #1b1410; }
+
+  /* Empty state */
+  .empty {
+    text-align: center;
+    padding: 80px 20px;
+    color: var(--ink-faint);
+    display: none;
+  }
+  .empty.show { display: block; }
+  .empty p { font-family: var(--mono-font); font-size: 13px; }
+
+  /* Footer / source note */
+  footer {
+    margin-top: 56px;
+    padding-top: 24px;
+    border-top: 1px solid var(--ridge);
+    font-size: 12.5px;
+    color: var(--ink-faint);
+    line-height: 1.7;
+  }
+  footer strong { color: var(--ink-dim); }
+
+  @media (max-width: 720px) {
+    header { padding: 36px 0 28px; }
+    .header-note { text-align: left; }
+    .result-count { width: 100%; margin: 8px 0 0; }
+    .refund-note { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<svg class="topo-line" viewBox="0 0 1180 220" preserveAspectRatio="none">
+  <path d="M-20,180 Q150,140 280,160 T560,120 T880,150 T1200,90" stroke="#3a5a4e" stroke-width="1" fill="none" opacity="0.6"/>
+  <path d="M-20,200 Q150,165 280,185 T560,145 T880,175 T1200,115" stroke="#3a5a4e" stroke-width="1" fill="none" opacity="0.4"/>
+  <path d="M-20,220 Q150,195 280,210 T560,175 T880,200 T1200,150" stroke="#3a5a4e" stroke-width="1" fill="none" opacity="0.25"/>
+</svg>
+
+<div class="wrap">
+
+  <header>
+    <div class="brand-mark">
+      <svg viewBox="0 0 38 38" fill="none">
+        <path d="M3 28L13 12L18 19L23 9L35 28H3Z" fill="#e0793c"/>
+        <circle cx="29" cy="11" r="3" fill="#eef3ee"/>
+      </svg>
+      <div class="brand-text">
+        <h1>산행한눈에</h1>
+        <p>SAN·HENG·HAN·NUN·E — 안내산악회 통합 일정 조회 (MVP)</p>
+      </div>
+    </div>
+    <div class="header-note">
+      4개 업체 일정을 매주 직접 확인해 정리합니다.<br>
+      예약은 <strong>각 업체 사이트에서 직접</strong> 진행돼요.
+    </div>
+  </header>
+
+  <div class="filters" id="filters">
+    <div class="filter-group" id="vendor-filters">
+      <button class="chip active" data-vendor="all">전체 업체</button>
+    </div>
+    <div class="filter-divider"></div>
+    <div class="filter-group" id="seat-filters">
+      <button class="chip active" data-seat="all">전체 좌석</button>
+      <button class="chip" data-seat="available">예약 가능</button>
+      <button class="chip" data-seat="few">마감 임박</button>
+    </div>
+    <span class="result-count" id="result-count"></span>
+  </div>
+
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>날짜</th>
+          <th>산행지</th>
+          <th>업체</th>
+          <th>회비</th>
+          <th>잔여석</th>
+          <th>환불 정책</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="schedule-body"></tbody>
+    </table>
+  </div>
+
+  <div class="empty" id="empty-state">
+    <p>조건에 맞는 산행 일정이 없어요.<br>다른 필터를 선택해보세요.</p>
+  </div>
+
+  <footer>
+    <strong>안내.</strong> 이 페이지에 표시된 산행 일정·가격·잔여석 정보는 각 업체의 공개 홈페이지·카페 공지를 직접 확인하여 수기로 정리한 것으로, 실제 정보와 일부 차이가 있을 수 있습니다. 정확한 정보와 예약은 반드시 해당 업체 채널에서 다시 확인해주세요. 본 페이지는 비교 편의를 위한 비공식 정리 자료이며, 어떤 업체와도 제휴되어 있지 않습니다.
+  </footer>
+
+</div>
+
+<script>
+  // ---- 샘플 데이터 (실제 운영 시 이 부분을 매주 직접 갱신) ----
+  const VENDORS = {
+    goodpeople: { name: "좋은사람들", color: "#e0793c" },
+    allebus:    { name: "알레버스",   color: "#6fae7c" },
+    fairplay:   { name: "페어플레이", color: "#d9b65c" },
+    daummaeil:  { name: "다음매일산악회", color: "#7c9fc2" },
+  };
+
+  const SCHEDULE = [
+    { date: "2026-06-20", dow: "토", mountain: "설악산 (대청봉)", region: "서울 강남 출발", vendor: "goodpeople", price: 42000, seats: { total: 28, left: 11 }, refund: "출발 3일 전까지 전액환불", link: "#" },
+    { date: "2026-06-20", dow: "토", mountain: "지리산 (천왕봉)", region: "수도권 3개소 출발", vendor: "daummaeil", price: 45000, seats: { total: 40, left: 2 }, refund: "출발 1일 전까지 80% 환불", link: "#" },
+    { date: "2026-06-21", dow: "일", mountain: "북한산 (백운대)", region: "서울 잠실 출발", vendor: "allebus", price: 28000, seats: { total: 22, left: 0 }, refund: "출발 7일 전까지 전액환불", link: "#" },
+    { date: "2026-06-21", dow: "일", mountain: "월출산", region: "서울 사당 출발", vendor: "fairplay", price: 39000, seats: { total: 30, left: 6 }, refund: "환불 규정 카페 공지 참조", link: "#" },
+    { date: "2026-06-27", dow: "토", mountain: "한라산 (성판악)", region: "1박 2일 · 김포공항 출발", vendor: "goodpeople", price: 185000, seats: { total: 20, left: 4 }, refund: "출발 14일 전까지 전액환불", link: "#" },
+    { date: "2026-06-28", dow: "일", mountain: "소백산", region: "수도권 2개소 출발", vendor: "daummaeil", price: 41000, seats: { total: 35, left: 19 }, refund: "출발 1일 전까지 80% 환불", link: "#" },
+    { date: "2026-06-28", dow: "일", mountain: "치악산", region: "서울 강남 출발", vendor: "allebus", price: 33000, seats: { total: 25, left: 3 }, refund: "출발 7일 전까지 전액환불", link: "#" },
+    { date: "2026-07-04", dow: "토", mountain: "덕유산 (향적봉)", region: "서울 사당 출발", vendor: "fairplay", price: 40000, seats: { total: 28, left: 14 }, refund: "환불 규정 카페 공지 참조", link: "#" },
+  ];
+
+  let activeVendor = "all";
+  let activeSeat = "all";
+
+  function seatStatus(seats) {
+    const ratio = seats.left / seats.total;
+    if (seats.left === 0) return { cls: "seat-full", label: "마감" };
+    if (ratio <= 0.2) return { cls: "seat-warn", label: `${seats.left}석 남음` };
+    return { cls: "seat-ok", label: `${seats.left}석 남음` };
+  }
+
+  function formatDate(dateStr) {
+    const d = new Date(dateStr);
+    return `${d.getMonth() + 1}.${d.getDate()}`;
+  }
+
+  function render() {
+    const tbody = document.getElementById("schedule-body");
+    const emptyState = document.getElementById("empty-state");
+    tbody.innerHTML = "";
+
+    const filtered = SCHEDULE.filter(item => {
+      if (activeVendor !== "all" && item.vendor !== activeVendor) return false;
+      if (activeSeat === "available" && item.seats.left === 0) return false;
+      if (activeSeat === "few" && (item.seats.left === 0 || item.seats.left / item.seats.total > 0.2)) return false;
+      return true;
+    }).sort((a, b) => new Date(a.date) - new Date(b.date));
+
+    document.getElementById("result-count").textContent = `${filtered.length}개 일정`;
+
+    if (filtered.length === 0) {
+      emptyState.classList.add("show");
+      return;
+    }
+    emptyState.classList.remove("show");
+
+    filtered.forEach(item => {
+      const vendor = VENDORS[item.vendor];
+      const status = seatStatus(item.seats);
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td class="td-date">${formatDate(item.date)} <span class="dow">${item.dow}</span></td>
+        <td class="td-mountain">${item.mountain}<span class="region">${item.region}</span></td>
+        <td><span class="vendor-tag"><span class="vendor-dot" style="background:${vendor.color}"></span>${vendor.name}</span></td>
+        <td class="td-price">${item.price.toLocaleString()}원</td>
+        <td><span class="seat-status ${status.cls}">${status.label}</span></td>
+        <td class="refund-note">${item.refund}</td>
+        <td class="td-action"><a href="${item.link}" target="_blank" rel="noopener">예약하러 가기 ↗</a></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // 업체 필터 버튼 동적 생성
+  const vendorFilterEl = document.getElementById("vendor-filters");
+  Object.entries(VENDORS).forEach(([key, v]) => {
+    const btn = document.createElement("button");
+    btn.className = "chip";
+    btn.dataset.vendor = key;
+    btn.textContent = v.name;
+    vendorFilterEl.appendChild(btn);
+  });
+
+  document.getElementById("filters").addEventListener("click", (e) => {
+    const btn = e.target.closest(".chip");
+    if (!btn) return;
+
+    if (btn.dataset.vendor) {
+      document.querySelectorAll("#vendor-filters .chip").forEach(c => c.classList.remove("active"));
+      btn.classList.add("active");
+      activeVendor = btn.dataset.vendor;
+    } else if (btn.dataset.seat) {
+      document.querySelectorAll("#seat-filters .chip").forEach(c => c.classList.remove("active"));
+      btn.classList.add("active");
+      activeSeat = btn.dataset.seat;
+    }
+    render();
+  });
+
+  render();
+</script>
+
+</body>
+</html>
